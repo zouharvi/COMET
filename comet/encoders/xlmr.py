@@ -92,12 +92,17 @@ class XLMREncoder(BERTEncoder):
     def forward(
         self, input_ids: torch.Tensor, attention_mask: torch.Tensor, **kwargs
     ) -> Dict[str, torch.Tensor]:
-        last_hidden_states, _, all_layers = self.model(
+        model_out = self.model(
             input_ids=input_ids,
             attention_mask=attention_mask,
             output_hidden_states=True,
-            return_dict=False,
+            return_dict=True,
+            **kwargs
         )
+        
+        last_hidden_states = model_out.last_hidden_state
+        all_layers = model_out.hidden_states
+
         return {
             "sentemb": last_hidden_states[:, 0, :],
             "wordemb": last_hidden_states,

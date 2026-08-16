@@ -290,23 +290,29 @@ class Encoder(nn.Module, metaclass=abc.ABCMeta):
         batch_size = len(concat_input_ids[0])
         batch = []
         token_type_ids = []
+        
+        cls_token = self.tokenizer.cls_token_id if self.tokenizer.cls_token_id is not None else self.tokenizer.bos_token_id
+        sep_token = self.tokenizer.sep_token_id if self.tokenizer.sep_token_id is not None else self.tokenizer.eos_token_id
+
         for i in range(batch_size):
-            # Exclude [CLS] and [SEP] before build_inputs_with_special_tokens
-            # because that method adds them again
             lengths = tuple(len(x[i][1:-1]) for x in concat_input_ids)
 
             # self.max_positions = 512 but we need to remove 4 aditional tokens
             # [CLS]...[SEP]...[SEP]...[SEP]
             special_tokens = 1 + len(inputs) * self.size_separator
-            new_sequence = concat_input_ids[0][i]
 
             token_type_ids.append(
-                torch.zeros(len(new_sequence[1:-1]) + 2, dtype=torch.int)
+                torch.zeros(len(concat_input_ids[0][i][1:-1]) + 2, dtype=torch.int)
             )
-            for j in range(1, len(inputs)):
-                new_sequence = self.tokenizer.build_inputs_with_special_tokens(
-                    new_sequence[1:-1], concat_input_ids[j][i][1:-1]
-                )
+            
+            new_sequence = [cls_token]
+            for j in range(len(inputs)):
+                new_sequence.extend(concat_input_ids[j][i][1:-1])
+                if j < len(inputs) - 1:
+                    new_sequence.extend([sep_token] * self.size_separator)
+                else:
+                    new_sequence.append(sep_token)
+
             if sum(lengths) > self.max_positions - special_tokens:
                 new_sequence = new_sequence[: self.max_positions]
 
